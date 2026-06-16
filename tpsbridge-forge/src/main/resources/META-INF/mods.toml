@@ -1,0 +1,18 @@
+modLoader="javafml"
+loaderVersion="[47,)"
+license="MIT"
+
+[[mods]]
+modId="tpsbridge"
+version="1.0.0"
+displayName="TPS Bridge"
+description="将服务器TPS/MSPT数据通过Plugin Message发送到Velocity代理，配合Velocitab在TAB列表显示"
+authors=["burgerfarm"]
+logoFile=""
+
+[[dependencies.tpsbridge]]
+    modId="forge"
+    mandatory=true
+    versionRange="[47,)"
+    ordering="NONE"
+    side="SERVER"

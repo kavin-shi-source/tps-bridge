@@ -1,0 +1,4 @@
+rootProject.name = 'tpsbridge'
+
+include 'tpsbridge-forge'
+include 'tpsbridge-velocity'

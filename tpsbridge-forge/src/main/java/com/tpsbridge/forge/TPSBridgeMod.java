@@ -1,0 +1,100 @@
+package com.tpsbridge.forge;
+
+import com.mojang.logging.LogUtils;
+import com.sun.net.httpserver.HttpServer;
+import net.minecraft.server.MinecraftServer;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.server.ServerStartedEvent;
+import net.minecraftforge.event.server.ServerStoppingEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.ModLoadingContext;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.config.ModConfig;
+import org.slf4j.Logger;
+
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
+
+/**
+ * TPS Bridge - Forge 端模组
+ * 启动本地 HTTP API，Velocity 端通过轮询获取 TPS/MSPT
+ */
+@Mod(TPSBridgeMod.MOD_ID)
+public class TPSBridgeMod {
+
+    public static final String MOD_ID = "tpsbridge";
+    private static final Logger LOGGER = LogUtils.getLogger();
+
+    private MinecraftServer server;
+    private HttpServer httpServer;
+    private volatile double currentMSPT = 0;
+    private int tickCounter = 0;
+    private int sendInterval;
+    private int logCounter = 0;
+
+    public TPSBridgeMod() {
+        ModLoadingContext.get().registerConfig(ModConfig.Type.COMMON, TPSBridgeConfig.SPEC);
+        MinecraftForge.EVENT_BUS.register(this);
+    }
+
+    @SubscribeEvent
+    public void onServerStarted(ServerStartedEvent event) {
+        this.server = event.getServer();
+        this.sendInterval = TPSBridgeConfig.sendInterval.get();
+
+        // 启动 HTTP API
+        try {
+            int port = TPSBridgeConfig.httpPort.get();
+            httpServer = HttpServer.create(new InetSocketAddress("127.0.0.1", port), 0);
+            httpServer.createContext("/tps", exchange -> {
+                double mspt = currentMSPT;
+                double tps = Math.min(20.0, 1000.0 / Math.max(mspt, 0.001));
+                String json = String.format("{\"tps\":%.1f,\"mspt\":%.1f}", tps, mspt);
+                byte[] bytes = json.getBytes(StandardCharsets.UTF_8);
+                exchange.getResponseHeaders().set("Content-Type", "application/json");
+                exchange.sendResponseHeaders(200, bytes.length);
+                exchange.getResponseBody().write(bytes);
+                exchange.close();
+            });
+            httpServer.setExecutor(null); // 使用默认 executor
+            httpServer.start();
+            LOGGER.info("[TPSBridge] HTTP API 已启动: http://127.0.0.1:{}/tps", port);
+        } catch (Exception e) {
+            LOGGER.error("[TPSBridge] HTTP API 启动失败", e);
+        }
+    }
+
+    @SubscribeEvent
+    public void onServerStopping(ServerStoppingEvent event) {
+        if (httpServer != null) {
+            httpServer.stop(0);
+        }
+        this.server = null;
+    }
+
+    @SubscribeEvent
+    public void onServerTick(TickEvent.ServerTickEvent event) {
+        if (event.phase != TickEvent.Phase.END) return;
+        if (server == null) return;
+
+        // 每次 tick 更新 MSPT
+        currentMSPT = server.getAverageTickTime();
+
+        // 动态配置
+        int currentInterval = TPSBridgeConfig.sendInterval.get();
+        if (currentInterval != sendInterval) sendInterval = currentInterval;
+
+        tickCounter++;
+        if (tickCounter % sendInterval != 0) return;
+        if (server.getPlayerCount() == 0) return;
+
+        // 每60次输出一次
+        logCounter++;
+        if (logCounter % 60 == 0) {
+            double tps = Math.min(20.0, 1000.0 / Math.max(currentMSPT, 0.001));
+            LOGGER.info("[TPSBridge] TPS={:.1f} MSPT={:.1f}ms",
+                    String.format("%.1f", tps), String.format("%.1f", currentMSPT));
+        }
+    }
+}
