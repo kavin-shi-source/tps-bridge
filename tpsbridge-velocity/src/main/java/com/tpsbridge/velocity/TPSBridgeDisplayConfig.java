@@ -1,5 +1,6 @@
 package com.tpsbridge.velocity;
 
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -8,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import net.kyori.adventure.text.format.TextColor;
 import org.spongepowered.configurate.objectmapping.ConfigSerializable;
+import org.spongepowered.configurate.objectmapping.meta.Comment;
 import org.spongepowered.configurate.objectmapping.meta.Setting;
 import org.spongepowered.configurate.yaml.NodeStyle;
 import org.spongepowered.configurate.yaml.YamlConfigurationLoader;
@@ -22,20 +24,25 @@ public class TPSBridgeDisplayConfig {
     public static final String FILENAME = "display-config.yml";
 
     // ===== 基本颜色 =====
+    @Comment("服务器名和标签文字的颜色")
     @Setting("colors")
     public ColorsConfig colors = new ColorsConfig();
 
     // ===== TPS 颜色阶梯 =====
+    @Comment("TPS 颜色阶梯：key=下限值, value=颜色。匹配第一个 >= 下限的项")
     @Setting("tps_levels")
     public Map<Double, String> tpsLevels = new LinkedHashMap<>();
 
+    @Comment("低于所有 TPS 阈值时使用的兜底颜色")
     @Setting("tps_default")
     public String tpsDefault = "#FF5555";
 
     // ===== MSPT 颜色阶梯 =====
+    @Comment("MSPT 颜色阶梯：key=上限值, value=颜色。匹配第一个 <= 上限的项")
     @Setting("mspt_levels")
     public Map<Double, String> msptLevels = new LinkedHashMap<>();
 
+    @Comment("高于所有 MSPT 阈值时使用的兜底颜色")
     @Setting("mspt_default")
     public String msptDefault = "#B10202";
 
@@ -49,15 +56,19 @@ public class TPSBridgeDisplayConfig {
     // ===== 子类 =====
     @ConfigSerializable
     public static class ColorsConfig {
+        @Comment("服务器名显示颜色（例如主服、创造 等标签文字的颜色）")
         @Setting("server_name")
         public String serverName = "#00C8FF";
 
+        @Comment("渐变起点（tps:）")
         @Setting("label_start")
         public String labelStart = "#00C8FF";
 
+        @Comment("渐变终点（mspt:）")
         @Setting("label_end")
         public String labelEnd = "#5C78FF";
 
+        @Comment("服务器之间的分隔符颜色")
         @Setting("separator")
         public String separator = "#AAAAAA";
         
@@ -149,63 +160,67 @@ public class TPSBridgeDisplayConfig {
         TPSBridgeDisplayConfig cfg;
         try {
             if (!Files.exists(file)) {
-                // 生成默认配置
-                cfg = defaults();
-                ConfigurationNode root = loader.createNode();
-                
-                // Configurate 4.1.2 需要通过 CommentedConfigurationNode 才能添加注释
-                // 但 YamlConfigurationLoader 返回的节点支持注释
-                if (root instanceof org.spongepowered.configurate.CommentedConfigurationNode) {
-                    org.spongepowered.configurate.CommentedConfigurationNode cNode = (org.spongepowered.configurate.CommentedConfigurationNode) root;
-                    cNode.comment("┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓\n" +
-                                 "┃      TPS Bridge Display      ┃\n" +
-                                 "┃         by burgerfarm        ┃\n" +
-                                 "┣━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛\n" +
-                                 "┣╸ 此文件控制 TAB 列表中 TPS 与 MSPT 的颜色显示\n" +
-                                 "┣╸ 所有的颜色都支持使用 16 进制颜色代码（如 #FF5555）\n" +
-                                 "┗╸ TPS 是越高越好，MSPT 是越低越好。支持按照梯级自动变色。");
-                    cNode.set(TPSBridgeDisplayConfig.class, cfg);
-                    
-                    cNode.node("colors").comment("服务器名和标签文字的颜色");
-                    cNode.node("colors", "server_name").comment("服务器名显示颜色（例如主服、创造 等标签文字的颜色）");
-                    cNode.node("colors", "label_start").comment("渐变起点（tps:）");
-                    cNode.node("colors", "label_end").comment("渐变终点（mspt:）");
-                    cNode.node("colors", "separator").comment("服务器之间的分隔符颜色");
-                    
-                    cNode.node("tps_levels").comment("TPS 颜色阶梯：key=下限值, value=颜色。匹配第一个 >= 下限的项");
-                    cNode.node("tps_default").comment("低于所有 TPS 阈值时使用的兜底颜色");
-                    
-                    cNode.node("mspt_levels").comment("MSPT 颜色阶梯：key=上限值, value=颜色。匹配第一个 <= 上限的项");
-                    cNode.node("mspt_default").comment("高于所有 MSPT 阈值时使用的兜底颜色");
-                } else {
-                    root.set(TPSBridgeDisplayConfig.class, cfg);
-                }
-
-                loader.save(root);
-            } else {
-                ConfigurationNode root = loader.load();
-                cfg = root.get(TPSBridgeDisplayConfig.class);
-                if (cfg == null) cfg = defaults();
-                
-                // 补齐空值
-                if (cfg.colors == null) cfg.colors = new ColorsConfig();
-                if (cfg.colors.serverName == null) cfg.colors.serverName = "#00C8FF";
-                if (cfg.colors.labelStart == null) cfg.colors.labelStart = "#00C8FF";
-                if (cfg.colors.labelEnd == null) cfg.colors.labelEnd = "#5C78FF";
-                if (cfg.colors.separator == null) cfg.colors.separator = "#AAAAAA";
-                if (cfg.tpsLevels == null || cfg.tpsLevels.isEmpty())
-                    cfg.tpsLevels = defaults().tpsLevels;
-                if (cfg.tpsDefault == null) cfg.tpsDefault = "#FF5555";
-                if (cfg.msptLevels == null || cfg.msptLevels.isEmpty())
-                    cfg.msptLevels = defaults().msptLevels;
-                if (cfg.msptDefault == null) cfg.msptDefault = "#B10202";
-
-                cfg.sortLevels();
+                Files.writeString(file, defaultDisplayConfig(), StandardCharsets.UTF_8);
             }
+
+            ConfigurationNode root = loader.load();
+            cfg = root.get(TPSBridgeDisplayConfig.class);
+            if (cfg == null) cfg = defaults();
+            
+            // 补齐空值
+            if (cfg.colors == null) cfg.colors = new ColorsConfig();
+            if (cfg.colors.serverName == null) cfg.colors.serverName = "#00C8FF";
+            if (cfg.colors.labelStart == null) cfg.colors.labelStart = "#00C8FF";
+            if (cfg.colors.labelEnd == null) cfg.colors.labelEnd = "#5C78FF";
+            if (cfg.colors.separator == null) cfg.colors.separator = "#AAAAAA";
+            if (cfg.tpsLevels == null || cfg.tpsLevels.isEmpty())
+                cfg.tpsLevels = defaults().tpsLevels;
+            if (cfg.tpsDefault == null) cfg.tpsDefault = "#FF5555";
+            if (cfg.msptLevels == null || cfg.msptLevels.isEmpty())
+                cfg.msptLevels = defaults().msptLevels;
+            if (cfg.msptDefault == null) cfg.msptDefault = "#B10202";
+
+            cfg.sortLevels();
         } catch (Exception e) {
             e.printStackTrace();
             return defaults();
         }
         return cfg;
+    }
+
+    private static String defaultDisplayConfig() {
+        return """
+                # TPS Bridge Display
+                # by burgerfarm
+                #
+                # 此文件控制 TAB 列表中 TPS 与 MSPT 的颜色显示
+                # 所有颜色都支持 16 进制颜色代码，例如 #FF5555
+                # TPS 越高越好，MSPT 越低越好，会按照梯级自动变色
+                # 服务器名和标签文字的颜色
+                colors:
+                  # 服务器名显示颜色（例如主服、创造 等标签文字的颜色）
+                  server_name: '#00C8FF'
+                  # 渐变起点（tps:）
+                  label_start: '#00C8FF'
+                  # 渐变终点（mspt:）
+                  label_end: '#5C78FF'
+                  # 服务器之间的分隔符颜色
+                  separator: '#AAAAAA'
+                # TPS 颜色阶梯：key=下限值, value=颜色。匹配第一个 >= 下限的项
+                tps_levels:
+                  20.0: '#55FF55'
+                  15.0: '#FFFF55'
+                  10.0: '#FFAA00'
+                # 低于所有 TPS 阈值时使用的兜底颜色
+                tps_default: '#FF5555'
+                # MSPT 颜色阶梯：key=上限值, value=颜色。匹配第一个 <= 上限的项
+                mspt_levels:
+                  20.0: '#00AA00'
+                  35.0: '#55FF55'
+                  45.0: '#FFFF55'
+                  55.0: '#FF5555'
+                # 高于所有 MSPT 阈值时使用的兜底颜色
+                mspt_default: '#B10202'
+                """;
     }
 }

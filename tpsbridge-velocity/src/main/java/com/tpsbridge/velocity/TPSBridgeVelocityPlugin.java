@@ -14,16 +14,15 @@ import org.spongepowered.configurate.objectmapping.ConfigSerializable;
 import org.spongepowered.configurate.objectmapping.meta.Setting;
 import org.spongepowered.configurate.yaml.NodeStyle;
 import org.spongepowered.configurate.yaml.YamlConfigurationLoader;
-import io.leangen.geantyref.TypeToken;
 
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
-import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
@@ -43,7 +42,6 @@ import java.util.concurrent.TimeUnit;
     dependencies = {@Dependency(id = "miniplaceholders")}
 )
 public class TPSBridgeVelocityPlugin {
-
     private final ProxyServer proxyServer;
     private final Logger logger;
     private final Path dataDir;
@@ -90,43 +88,8 @@ public class TPSBridgeVelocityPlugin {
 
             ConfigurationNode root;
             if (!Files.exists(configFile)) {
-                root = loader.createNode();
-                
-                if (root instanceof org.spongepowered.configurate.CommentedConfigurationNode) {
-                    org.spongepowered.configurate.CommentedConfigurationNode cNode = (org.spongepowered.configurate.CommentedConfigurationNode) root;
-                    cNode.comment("┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓\n" +
-                                 "┃      TPS Bridge Servers      ┃\n" +
-                                 "┃         by burgerfarm        ┃\n" +
-                                 "┣━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛\n" +
-                                 "┣╸ 每个对象对应一个 Forge 子服，需与子服 config/tpsbridge-common.toml 中的设置保持一致\n" +
-                                 "┣╸ name: 对应 Velocitab 占位符中的名字，例如 main=主服\n" +
-                                 "┣╸ host: HTTP 主机地址 — 跨机部署时请填写对应子服的 IP，单机保持 127.0.0.1\n" +
-                                 "┗╸ port: HTTP 端口 — 子服中设置的 http-port");
-                }
-                
-                // 构建默认列表
-                List<ServerEntry> defaultServers = new ArrayList<>();
-                ServerEntry main = new ServerEntry();
-                main.name = "main";
-                main.host = "127.0.0.1";
-                main.port = 41050;
-                defaultServers.add(main);
-                
-                ServerEntry create = new ServerEntry();
-                create.name = "create";
-                create.host = "127.0.0.1";
-                create.port = 41051;
-                defaultServers.add(create);
-                
-                ServerEntry limbo = new ServerEntry();
-                limbo.name = "limbo";
-                limbo.host = "127.0.0.1";
-                limbo.port = 41052;
-                defaultServers.add(limbo);
-
-                // 保存默认配置
-                root.set(new TypeToken<List<ServerEntry>>() {}, defaultServers);
-                loader.save(root);
+                Files.writeString(configFile, defaultServersConfig(), StandardCharsets.UTF_8);
+                root = loader.load();
                 logger.info("[TPSBridge] 已生成默认配置: {}", configFile);
             } else {
                 root = loader.load();
@@ -182,5 +145,26 @@ public class TPSBridgeVelocityPlugin {
     private static class TpsResponse {
         double tps;
         double mspt;
+    }
+
+    private static String defaultServersConfig() {
+        return """
+                # TPS Bridge Servers
+                # by burgerfarm
+                #
+                # 每个对象对应一个 Forge 子服，需与子服 config/tpsbridge-common.toml 中的设置保持一致
+                # name: 对应 Velocitab 占位符中的名字，例如 main=主服
+                # host: HTTP 主机地址，跨机部署时请填写对应子服的 IP，单机保持 127.0.0.1
+                # port: HTTP 端口，对应子服中设置的 http-port
+                - name: main
+                  host: 127.0.0.1
+                  port: 41050
+                - name: create
+                  host: 127.0.0.1
+                  port: 41051
+                - name: limbo
+                  host: 127.0.0.1
+                  port: 41052
+                """;
     }
 }

@@ -92,10 +92,14 @@ public class TPSBridgeMod {
 
         // 每60次输出一次
         logCounter++;
-        if (logCounter % 60 == 0) {
+        if (shouldLogPeriodicTps(TPSBridgeConfig.enablePeriodicTpsLog.get(), logCounter)) {
             double tps = Math.min(20.0, 1000.0 / Math.max(currentMSPT, 0.001));
             LOGGER.info("[TPSBridge] TPS={:.1f} MSPT={:.1f}ms",
                     String.format("%.1f", tps), String.format("%.1f", currentMSPT));
         }
+    }
+
+    static boolean shouldLogPeriodicTps(boolean enabled, int logCounter) {
+        return enabled && logCounter % 60 == 0;
     }
 }

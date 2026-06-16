@@ -10,6 +10,7 @@ public class TPSBridgeConfig {
     public static final ForgeConfigSpec.IntValue sendInterval;
     public static final ForgeConfigSpec.ConfigValue<String> httpHost;
     public static final ForgeConfigSpec.IntValue httpPort;
+    public static final ForgeConfigSpec.BooleanValue enablePeriodicTpsLog;
 
     static {
         ForgeConfigSpec.Builder builder = new ForgeConfigSpec.Builder();
@@ -32,6 +33,9 @@ public class TPSBridgeConfig {
         httpPort = builder
                 .comment("HTTP API 端口，每个子服需要不同端口")
                 .defineInRange("http-port", 41050, 1024, 65535);
+        enablePeriodicTpsLog = builder
+                .comment("是否输出周期性 TPS/MSPT 日志")
+                .define("enable-periodic-tps-log", false);
         builder.pop();
 
         SPEC = builder.build();
