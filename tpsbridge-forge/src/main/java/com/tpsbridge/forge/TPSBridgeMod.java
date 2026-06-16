@@ -45,8 +45,9 @@ public class TPSBridgeMod {
 
         // 启动 HTTP API
         try {
+            String host = TPSBridgeConfig.httpHost.get();
             int port = TPSBridgeConfig.httpPort.get();
-            httpServer = HttpServer.create(new InetSocketAddress("127.0.0.1", port), 0);
+            httpServer = HttpServer.create(new InetSocketAddress(host, port), 0);
             httpServer.createContext("/tps", exchange -> {
                 double mspt = currentMSPT;
                 double tps = Math.min(20.0, 1000.0 / Math.max(mspt, 0.001));

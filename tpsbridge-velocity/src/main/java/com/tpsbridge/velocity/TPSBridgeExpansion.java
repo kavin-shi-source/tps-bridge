@@ -6,6 +6,10 @@ import net.kyori.adventure.text.format.TextColor;
 import net.kyori.adventure.text.format.TextDecoration;
 import net.kyori.adventure.text.minimessage.tag.Tag;
 import org.slf4j.Logger;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
 
 /**
  * MiniPlaceholders 扩展 — show 占位符带颜色和状态样式
@@ -13,46 +17,39 @@ import org.slf4j.Logger;
  *   <tpsbridge_show:服务器名:标签>
  *     在线 → 标签 | tps: 20.0 mspt: 1.5   (颜色随数值变化)
  *     离线 → 标签(删除线)
+ *
+ *   颜色和阈值由 display-config.json 控制
  */
 public class TPSBridgeExpansion {
 
     private static final Logger LOGGER = org.slf4j.LoggerFactory.getLogger(TPSBridgeExpansion.class);
 
-    // 颜色常量
-    private static final TextColor SERVER_NAME_COLOR = TextColor.fromHexString("#00C8FF");
-    private static final TextColor LABEL_START = TextColor.fromHexString("#5C78FF");
-    private static final TextColor LABEL_END   = TextColor.fromHexString("#00C8FF");
-    private static final TextColor GREEN  = TextColor.fromHexString("#55FF55");
-    private static final TextColor YELLOW = TextColor.fromHexString("#FFFF55");
-    private static final TextColor GOLD   = TextColor.fromHexString("#FFAA00");
-    private static final TextColor RED    = TextColor.fromHexString("#FF5555");
-    private static final TextColor WHITE  = TextColor.fromHexString("#FFFFFF");
-    private static final TextColor GRAY   = TextColor.fromHexString("#AAAAAA");
+    /** 运行时配置（由 VelocityPlugin 注入） */
+    static volatile TPSBridgeDisplayConfig displayCfg = TPSBridgeDisplayConfig.defaults();
 
     public static boolean register() {
         try {
             Expansion.builder("tpsbridge")
                 .author("burgerfarm").version("1.0.0")
 
-                // tps:<服务器> — 裸数值
                 .globalPlaceholder("tps", (q, ctx) -> {
                     String s = q.hasNext() ? q.pop().value() : "main";
                     return TPSDataStore.get(s)
                         .map(d -> Tag.selfClosingInserting(
-                                Component.text(String.format("%.1f", d.tps), tpsColor(d.tps))))
+                                Component.text(String.format("%.1f", d.tps),
+                                        colorHigherBetter(d.tps, displayCfg.tpsLevelsSorted, displayCfg.tpsDefaultColor))))
                         .orElse(Tag.selfClosingInserting(Component.text("--")));
                 })
 
-                // mspt:<服务器> — 裸数值
                 .globalPlaceholder("mspt", (q, ctx) -> {
                     String s = q.hasNext() ? q.pop().value() : "main";
                     return TPSDataStore.get(s)
                         .map(d -> Tag.selfClosingInserting(
-                                Component.text(String.format("%.1f", d.mspt), msptColor(d.mspt))))
+                                Component.text(String.format("%.1f", d.mspt),
+                                        colorLowerBetter(d.mspt, displayCfg.msptLevelsSorted, displayCfg.msptDefaultColor))))
                         .orElse(Tag.selfClosingInserting(Component.text("--")));
                 })
 
-                // show:<服务器>:<标签> — 完整一行，带颜色
                 .globalPlaceholder("show", (q, ctx) -> {
                     String name = q.hasNext() ? q.pop().value() : "main";
                     String label = q.hasNext() ? q.pop().value() : name;
@@ -77,35 +74,43 @@ public class TPSBridgeExpansion {
         }
     }
 
-    // === 颜色逻辑 ===
+    // === 颜色查找 ===
 
-    private static TextColor tpsColor(double tps) {
-        if (tps >= 20) return GREEN;
-        if (tps >= 15) return YELLOW;
-        if (tps >= 10) return GOLD;
-        return RED;
+    /** 根据层级阈值查找颜色（越高越好，如 TPS）— 使用已排序缓存 */
+    private static TextColor colorHigherBetter(double value, List<Map.Entry<Double, TextColor>> sorted, TextColor defaultColor) {
+        for (Map.Entry<Double, TextColor> e : sorted) {
+            if (value >= e.getKey()) {
+                return e.getValue();
+            }
+        }
+        return defaultColor;
     }
 
-    private static TextColor msptColor(double mspt) {
-        if (mspt <= 50) return GREEN;
-        if (mspt <= 100) return YELLOW;
-        return RED;
+    /** 根据层级阈值查找颜色（越低越好，如 MSPT）— 使用已排序缓存 */
+    private static TextColor colorLowerBetter(double value, List<Map.Entry<Double, TextColor>> sorted, TextColor defaultColor) {
+        for (Map.Entry<Double, TextColor> e : sorted) {
+            if (value <= e.getKey()) {
+                return e.getValue();
+            }
+        }
+        return defaultColor;
     }
 
     // === 构建组件 ===
 
-    /** 在线时：主服 | tps: 20.0 mspt: 1.5（带颜色） */
     private static Component buildOnlineLine(String label, double tps, double mspt) {
-        Component labelComp = Component.text(label, SERVER_NAME_COLOR);
-        Component sep = Component.text(" | ", GRAY);
+        TPSBridgeDisplayConfig.ColorsConfig c = displayCfg.colors;
 
-        Component tpsLabel = Component.text("tps: ")
-                .color(lerp(LABEL_START, LABEL_END, 0.0f));
-        Component tpsVal  = Component.text(String.format("%.1f", tps), tpsColor(tps));
+        Component labelComp = Component.text(label, c.serverNameColor);
+        Component sep = Component.text(" | ", c.separatorColor);
 
-        Component msptLabel = Component.text(" mspt: ")
-                .color(lerp(LABEL_START, LABEL_END, 0.5f));
-        Component msptVal  = Component.text(String.format("%.1f", mspt), msptColor(mspt));
+        Component tpsLabel = Component.text("tps: ").color(c.tpsLabelColor);
+        Component tpsVal  = Component.text(String.format("%.1f", tps),
+                colorHigherBetter(tps, displayCfg.tpsLevelsSorted, displayCfg.tpsDefaultColor));
+
+        Component msptLabel = Component.text(" mspt: ").color(c.msptLabelColor);
+        Component msptVal  = Component.text(String.format("%.1f", mspt),
+                colorLowerBetter(mspt, displayCfg.msptLevelsSorted, displayCfg.msptDefaultColor));
 
         return Component.empty()
             .append(labelComp)
@@ -114,20 +119,7 @@ public class TPSBridgeExpansion {
             .append(msptLabel).append(msptVal);
     }
 
-    /** 离线时：~~标签~~ */
     private static Component buildOfflineLine(String label) {
-        return Component.text(label, SERVER_NAME_COLOR, TextDecoration.STRIKETHROUGH);
-    }
-
-    /** 颜色线性插值（用于渐变标签） */
-    private static TextColor lerp(TextColor a, TextColor b, float t) {
-        int r = (int)(a.red()   + (b.red()   - a.red())   * t);
-        int g = (int)(a.green() + (b.green() - a.green()) * t);
-        int bl = (int)(a.blue() + (b.blue()  - a.blue())  * t);
-        return TextColor.color(r, g, bl);
-    }
-
-    private static Tag styled(Component c) {
-        return Tag.selfClosingInserting(c);
+        return Component.text(label, displayCfg.colors.serverNameColor, TextDecoration.STRIKETHROUGH);
     }
 }
