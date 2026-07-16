@@ -49,18 +49,25 @@ public class TPSBridgeMod {
             int port = TPSBridgeConfig.httpPort.get();
             httpServer = HttpServer.create(new InetSocketAddress(host, port), 0);
             httpServer.createContext("/tps", exchange -> {
-                double mspt = currentMSPT;
-                double tps = Math.min(20.0, 1000.0 / Math.max(mspt, 0.001));
-                String json = String.format("{\"tps\":%.1f,\"mspt\":%.1f}", tps, mspt);
-                byte[] bytes = json.getBytes(StandardCharsets.UTF_8);
-                exchange.getResponseHeaders().set("Content-Type", "application/json");
-                exchange.sendResponseHeaders(200, bytes.length);
-                exchange.getResponseBody().write(bytes);
-                exchange.close();
+                try {
+                    double mspt = currentMSPT;
+                    double tps = Math.min(20.0, 1000.0 / Math.max(mspt, 0.001));
+                    String json = String.format("{\"tps\":%.1f,\"mspt\":%.1f}", tps, mspt);
+                    byte[] bytes = json.getBytes(StandardCharsets.UTF_8);
+                    exchange.getResponseHeaders().set("Content-Type", "application/json");
+                    exchange.sendResponseHeaders(200, bytes.length);
+                    try (var os = exchange.getResponseBody()) {
+                        os.write(bytes);
+                    }
+                } catch (Exception e) {
+                    LOGGER.warn("[TPSBridge] HTTP 处理异常", e);
+                } finally {
+                    exchange.close();
+                }
             });
-            httpServer.setExecutor(null); // 使用默认 executor
+            httpServer.setExecutor(null); // 使用默认 executor（handler 极快，无需线程池）
             httpServer.start();
-            LOGGER.info("[TPSBridge] HTTP API 已启动: http://127.0.0.1:{}/tps", port);
+            LOGGER.info("[TPSBridge] HTTP API 已启动: http://{}:{}/tps", host, port);
         } catch (Exception e) {
             LOGGER.error("[TPSBridge] HTTP API 启动失败", e);
         }
@@ -88,15 +95,15 @@ public class TPSBridgeMod {
 
         tickCounter++;
         if (tickCounter % sendInterval != 0) return;
+
+        // 每60次输出一次日志（无人在线时也累加，保持周期独立于玩家存在与否）
+        logCounter++;
+        if (!shouldLogPeriodicTps(TPSBridgeConfig.enablePeriodicTpsLog.get(), logCounter)) return;
         if (server.getPlayerCount() == 0) return;
 
-        // 每60次输出一次
-        logCounter++;
-        if (shouldLogPeriodicTps(TPSBridgeConfig.enablePeriodicTpsLog.get(), logCounter)) {
-            double tps = Math.min(20.0, 1000.0 / Math.max(currentMSPT, 0.001));
-            LOGGER.info("[TPSBridge] TPS={:.1f} MSPT={:.1f}ms",
-                    String.format("%.1f", tps), String.format("%.1f", currentMSPT));
-        }
+        double tps = Math.min(20.0, 1000.0 / Math.max(currentMSPT, 0.001));
+        LOGGER.info("[TPSBridge] TPS={} MSPT={}ms",
+                String.format("%.1f", tps), String.format("%.1f", currentMSPT));
     }
 
     static boolean shouldLogPeriodicTps(boolean enabled, int logCounter) {

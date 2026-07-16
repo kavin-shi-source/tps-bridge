@@ -13,6 +13,8 @@ import org.spongepowered.configurate.objectmapping.meta.Comment;
 import org.spongepowered.configurate.objectmapping.meta.Setting;
 import org.spongepowered.configurate.yaml.NodeStyle;
 import org.spongepowered.configurate.yaml.YamlConfigurationLoader;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.spongepowered.configurate.ConfigurationNode;
 
 /**
@@ -83,7 +85,9 @@ public class TPSBridgeDisplayConfig {
         public transient TextColor msptLabelColor;
     }
 
-    /** 创建默认配置 */
+    private static final Logger LOGGER = LoggerFactory.getLogger(TPSBridgeDisplayConfig.class);
+
+    /** 创建默认配置 — TPS 3 档 + 默认，MSPT 4 阈值 + 默认 = 5 档 */
     public static TPSBridgeDisplayConfig defaults() {
         TPSBridgeDisplayConfig cfg = new TPSBridgeDisplayConfig();
         cfg.tpsLevels.put(20.0, "#55FF55");
@@ -182,7 +186,7 @@ public class TPSBridgeDisplayConfig {
 
             cfg.sortLevels();
         } catch (Exception e) {
-            e.printStackTrace();
+            LOGGER.warn("[TPSBridge] display-config.yml 加载失败，使用默认配置", e);
             return defaults();
         }
         return cfg;

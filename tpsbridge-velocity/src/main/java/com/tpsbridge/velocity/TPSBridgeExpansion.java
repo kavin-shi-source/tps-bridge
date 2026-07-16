@@ -1,12 +1,13 @@
 package com.tpsbridge.velocity;
 
+import com.velocitypowered.api.proxy.Player;
+import com.velocitypowered.api.proxy.ProxyServer;
 import io.github.miniplaceholders.api.Expansion;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.TextColor;
 import net.kyori.adventure.text.format.TextDecoration;
 import net.kyori.adventure.text.minimessage.tag.Tag;
 import org.slf4j.Logger;
-import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -18,7 +19,10 @@ import java.util.Map;
  *     在线 → 标签 | tps: 20.0 mspt: 1.5   (颜色随数值变化)
  *     离线 → 标签(删除线)
  *
- *   颜色和阈值由 display-config.json 控制
+ *   <tpsbridge_current_show:标签>
+ *     自动取玩家所在服务器名，其他同上
+ *
+ *   颜色和阈值由 display-config.yml 控制
  */
 public class TPSBridgeExpansion {
 
@@ -26,6 +30,9 @@ public class TPSBridgeExpansion {
 
     /** 运行时配置（由 VelocityPlugin 注入） */
     static volatile TPSBridgeDisplayConfig displayCfg = TPSBridgeDisplayConfig.defaults();
+    static volatile ProxyServer proxyServer;
+    /** 服务器内部名 → 显示名映射（由 VelocityPlugin 注入，未配置时为空 Map） */
+    static volatile Map<String, String> serverDisplayNames = Collections.emptyMap();
 
     public static boolean register() {
         try {
@@ -58,6 +65,24 @@ public class TPSBridgeExpansion {
                                 buildOnlineLine(label, d.tps, d.mspt)))
                         .orElse(Tag.selfClosingInserting(
                                 buildOfflineLine(label)));
+                })
+
+                // current_show:<标签> — 自动取玩家所在服
+                // 显示格式："<标签>:<显示名> | tps: X mspt: Y"
+                // 显示名优先取 servers.yml 的 display-name，未配置时回退到内部名
+                .audiencePlaceholder("current_show", (aud, q, ctx) -> {
+                    String label = q.hasNext() ? q.pop().value() : "当前所在";
+                    String serverName = resolveServerName(aud);
+                    if (serverName == null) {
+                        return Tag.selfClosingInserting(buildOfflineLine(label));
+                    }
+                    String displayName = serverDisplayNames.getOrDefault(serverName, serverName);
+                    String fullLabel = label + ":" + displayName;
+                    return TPSDataStore.get(serverName)
+                        .map(d -> Tag.selfClosingInserting(
+                                buildOnlineLine(fullLabel, d.tps, d.mspt)))
+                        .orElse(Tag.selfClosingInserting(
+                                buildOfflineLine(fullLabel)));
                 })
 
                 .build().register();
@@ -97,6 +122,14 @@ public class TPSBridgeExpansion {
     }
 
     // === 构建组件 ===
+
+    /** 从 Audience 解析当前所在服务器名 */
+    private static String resolveServerName(net.kyori.adventure.audience.Audience aud) {
+        if (proxyServer == null || !(aud instanceof Player)) return null;
+        return ((Player) aud).getCurrentServer()
+                .map(c -> c.getServerInfo().getName())
+                .orElse(null);
+    }
 
     private static Component buildOnlineLine(String label, double tps, double mspt) {
         TPSBridgeDisplayConfig.ColorsConfig c = displayCfg.colors;

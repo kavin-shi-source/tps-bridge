@@ -37,14 +37,6 @@ public class TPSDataStore {
     }
 
     /**
-     * 获取所有已知服务器名称
-     */
-    public static Iterable<String> getServerNames() {
-        serverData.entrySet().removeIf(e -> e.getValue().isExpired(TTL_MS));
-        return serverData.keySet();
-    }
-
-    /**
      * TPS 数据记录
      */
     public static class TPSData {

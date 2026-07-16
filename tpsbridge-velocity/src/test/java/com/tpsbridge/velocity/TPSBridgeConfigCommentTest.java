@@ -4,7 +4,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.slf4j.LoggerFactory;
 
-import java.lang.reflect.Method;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
@@ -28,9 +27,7 @@ class TPSBridgeConfigCommentTest {
     void serversConfigIncludesHeaderComment() throws Exception {
         TPSBridgeVelocityPlugin plugin =
                 new TPSBridgeVelocityPlugin(null, LoggerFactory.getLogger("test"), tempDir);
-        Method loadConfig = TPSBridgeVelocityPlugin.class.getDeclaredMethod("loadConfig");
-        loadConfig.setAccessible(true);
-        loadConfig.invoke(plugin);
+        plugin.loadConfig();
 
         String content = Files.readString(tempDir.resolve("servers.yml"));
         assertTrue(content.contains("TPS Bridge Servers"), content);

@@ -6,7 +6,7 @@ license="MIT"
 modId="tpsbridge"
 version="1.0.0"
 displayName="TPS Bridge"
-description="将服务器TPS/MSPT数据通过Plugin Message发送到Velocity代理，配合Velocitab在TAB列表显示"
+description="通过内嵌 HTTP API 暴露 TPS/MSPT 数据，供 Velocity 端轮询并在 Velocitab TAB 列表显示"
 authors=["burgerfarm"]
 logoFile=""
 
