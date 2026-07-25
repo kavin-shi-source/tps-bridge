@@ -151,6 +151,11 @@ public class TPSBridgeVelocityPlugin {
                                 || cause instanceof java.net.http.HttpTimeoutException) {
                             return null;
                         }
+                        // 其他 IO 异常(连接被重置/读取失败等)单行提示,避免刷屏
+                        if (cause instanceof java.io.IOException) {
+                            logger.warn("[TPSBridge] 轮询 {} IO 异常: {}", se.name, cause.getMessage());
+                            return null;
+                        }
                         logger.warn("[TPSBridge] 轮询 {} 时发生非预期异常", se.name, cause);
                         return null;
                     });

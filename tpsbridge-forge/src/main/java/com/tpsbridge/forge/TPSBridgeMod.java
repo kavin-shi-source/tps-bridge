@@ -59,6 +59,9 @@ public class TPSBridgeMod {
                     try (var os = exchange.getResponseBody()) {
                         os.write(bytes);
                     }
+                } catch (java.io.IOException e) {
+                    // 客户端(Velocity)提前关闭连接(轮询收尾RST/防火墙介入),功能正常,单行输出避免刷屏
+                    LOGGER.warn("[TPSBridge] HTTP 客户端断开: {}", e.getMessage());
                 } catch (Exception e) {
                     LOGGER.warn("[TPSBridge] HTTP 处理异常", e);
                 } finally {
